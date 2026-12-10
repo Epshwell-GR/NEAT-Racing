@@ -112,7 +112,6 @@ CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): т�
 ├── docs/                   # Дизайн-документ, аналитика, архитектура, тест-план
 ├── tests/                  # pytest: unit, интеграционные, e2e
 ├── .github/workflows/ci.yml
-├── setup.py                # Генератор базовых версий файлов (перезаписывает существующие!)
 └── checkpoints/            # Сохранённые геномы и чекпоинты (в git не попадает)
 ```
 
