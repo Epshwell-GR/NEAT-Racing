@@ -116,7 +116,4 @@ CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): т�
 └── checkpoints/            # Сохранённые геномы и чекпоинты (в git не попадает)
 ```
 
-## Примечания
 
-- `checkpoints/`, `__pycache__/` и тестовые артефакты не коммитятся (см. `.gitignore`).
-- ⚠️ `setup.py` генерирует упрощённые версии `server.py`, `index.html`, `track.json` и `config-feedforward.txt` и **перезаписывает** существующие файлы. Используйте только для быстрого старта в пустой папке.
