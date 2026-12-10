@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>NEAT Racing</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1a1a2e 0%,#0d0d1a 60%,#050510 100%);color:#e8e8f0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center}
+canvas{background:#0d0d0d;border:2px solid #333;border-radius:8px;margin-top:10px;box-shadow:0 8px 32px rgba(0,0,0,0.5)}
+#ui{margin:10px;font-size:13px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:1100px}
+.stat{background:rgba(255,255,255,0.06);padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(4px)}
+.stat span{color:#4fc3f7;font-weight:700;margin-left:4px}
+.champ{background:linear-gradient(135deg,#5a4a00,#3a2a00);border:1px solid #ffdd00}
+.champ span{color:#ffdd00}
+select{background:#2a2a3e;color:#fff;border:1px solid #444;border-radius:6px;padding:2px 6px;font-size:12px}
+header{padding:16px 20px 4px;text-align:center}
+header h1{margin:0;font-size:28px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#4fc3f7,#ab47bc);-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{margin:4px 0 0;color:#888;font-size:12px}
+</style></head><body>
+<header><h1>NEAT Racing</h1><p>Эволюционное обучение ИИ-гонщиков · NEAT</p></header>
+<div id="ui">
+<div class="stat">Gen:<span id="gen">0</span></div>
+<div class="stat">Track:<span id="trackName">-</span></div>
+<div class="stat">Выбор трассы: <select id="trackSelect" style="background:#333;color:#fff;border:1px solid #555;"></select></div>
+<div class="stat">Alive:<span id="alive">0</span></div>
+<div class="stat">Best:<span id="best">0</span></div>
+<div class="stat">CP:<span id="lcp">0</span>/8</div>
+<div class="stat">Lap:<span id="llap">0</span></div>
+<div class="stat">Dist:<span id="ldist">0</span>px</div>
+<div class="stat champ">ID<span id="cid">0</span></div>
+</div>
+<div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:8px;">
+ <div style="display:flex;flex-direction:column;align-items:center;">
+  <div id="timer" style="font-size:22px;font-weight:bold;margin-bottom:6px;">Time: <span id="ltime">60</span>s</div>
+  <canvas id="c" width="800" height="600"></canvas>
+ </div>
+ <div id="lb" style="min-width:260px;background:linear-gradient(180deg,#1f1f2e,#15151f);padding:12px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.4);border:1px solid #333;">
+  <div style="font-weight:700;margin-bottom:8px;text-align:center;font-size:14px;letter-spacing:0.5px;">🏆 Leaderboard</div>
+  <div style="text-align:center;margin-bottom:8px;font-size:12px;color:#aaa;">Круг лидера: <span id="leaderLap" style="color:#fff;font-weight:700;">0</span></div>
+  <table id="lbt" style="width:100%;border-collapse:separate;border-spacing:0 4px;font-size:12px;">
+   <thead><tr>
+    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">#</th>
+    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">ID</th>
+    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">Lap</th>
+    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">Gap</th>
+   </tr></thead>
+   <tbody></tbody>
+  </table>
+ </div>
+</div>
+<footer style="margin:12px 0 20px;color:#555;font-size:11px;text-align:center;max-width:1100px;">
+ Клик по строке таблицы — подсветить машинку на трассе (синий). Выбор трассы — отдельная популяция (ИИ) под каждый трек.
+</footer>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const genEl=document.getElementById('gen'),alEl=document.getElementById('alive');
+const trackNameEl=document.getElementById('trackName');
+const trackSelectEl=document.getElementById('trackSelect');
+const bsEl=document.getElementById('best'),lcpEl=document.getElementById('lcp');
+const ldEl=document.getElementById('ldist'),cidEl=document.getElementById('cid');
+const timeEl=document.getElementById('ltime');
+const lapEl=document.getElementById('llap');
+const leaderLapEl=document.getElementById('leaderLap');
+let IDS=[],CH=0,SX=150,SY=150,SA=1.57,WALLS=[],CP=[],CPR=55;
+const RAY=200,IDLE_T=8000,IDLE_D=15,GEN_T=60000;
+function li(x1,y1,x2,y2,x3,y3,x4,y4){
+ let d=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);if(d===0)return null;
+ let t=((x1-x3)*(y3-y4)-(y1-y3)*(x3-x4))/d;
+ let u=-((x1-x2)*(y1-y3)-(y1-y2)*(x1-x3))/d;
+ if(t>=0&&t<=1&&u>=0&&u<=1)return t*Math.hypot(x2-x1,y2-y1);
+ return null;}
+class Car{
+ constructor(id){this.id=id;this.x=SX;this.y=SY;this.a=SA;this.v=0;this.alive=true;
+  this.s=[0,0,0,0,0];this.sa=[-Math.PI/2,-Math.PI/4,0,Math.PI/4,Math.PI/2];
+  this.ncp=0;this.passed=0;this.dist=0;
+  this.lx=this.x;this.ly=this.y;this.idle=false;
+  this.idleT0=performance.now();this.idleDist=0;
+  this.cpHit=false;
+  this.lapStart=performance.now();this.bestLap=null;this.lastLap=null;
+  this.maxD=0;this.maxC=0;}
+ upd(th,st){if(!this.alive)return;
+  this.v+=th*0.3;this.v*=0.96;this.v=Math.max(0,Math.min(6,this.v));
+  this.a+=st*0.06*(this.v/6);
+  this.x+=Math.cos(this.a)*this.v;this.y+=Math.sin(this.a)*this.v;
+  const _sd=Math.hypot(this.x-this.lx,this.y-this.ly);
+  this.dist+=_sd;this.idleDist+=_sd;
+  this.lx=this.x;this.ly=this.y;
+  const c=CP[this.ncp];
+  const inCp=c&&Math.hypot(this.x-c[0],this.y-c[1])<CPR;
+  if(inCp&&!this.cpHit){
+   if(this.ncp===CP.length-1){
+    const lt=performance.now()-this.lapStart;
+    this.lastLap=lt;
+    if(this.bestLap===null||lt<this.bestLap)this.bestLap=lt;
+   }
+   this.passed++;this.ncp=(this.ncp+1)%CP.length;this.cpHit=true;
+   if(this.ncp===0)this.lapStart=performance.now();
+  }
+  if(!inCp)this.cpHit=false;
+  for(let i=0;i<5;i++){let a=this.a+this.sa[i];
+   let rx=this.x+Math.cos(a)*RAY,ry=this.y+Math.sin(a)*RAY,m=RAY;
+   for(const w of WALLS){const h=li(this.x,this.y,rx,ry,w.x1,w.y1,w.x2,w.y2);
+    if(h!==null&&h<m)m=h;}
+   this.s[i]=m/RAY;}
+  if(this.s.some(v=>v<0.03))this.alive=false;
+  const _now=performance.now();
+  if(_now-this.idleT0>IDLE_T){
+   if(this.idleDist<IDLE_D){this.alive=false;this.idle=true;}
+   this.idleT0=_now;this.idleDist=0;
+  }
+  const cd=Math.hypot(this.x-SX,this.y-SY);
+  if(cd>this.maxD)this.maxD=cd;
+  if(this.passed>this.maxC)this.maxC=this.passed;}
+ draw(isC,isL,isSelected){if(!this.alive)return;
+  cx.save();cx.translate(this.x,this.y);cx.rotate(this.a);
+  if(isSelected){
+   cx.fillStyle='#0055ff';
+   cx.fillRect(-12,-6,24,12);
+   cx.strokeStyle='#ffffff';cx.lineWidth=3;cx.strokeRect(-12,-6,24,12);
+  }else{
+   cx.fillStyle=isC?'#ffdd00':(isL?'#ff8800':'#ff4444');
+   cx.fillRect(-10,-5,20,10);
+  }
+  cx.restore();
+  if(isSelected){
+   cx.beginPath();cx.arc(this.x,this.y,18,0,Math.PI*2);
+   cx.strokeStyle='rgba(255,255,255,0.6)';cx.lineWidth=2;cx.stroke();
+  }
+  cx.fillStyle='#fff';cx.font='10px sans-serif';cx.textAlign='left';
+  cx.fillText('CP'+this.ncp,this.x-12,this.y+18);
+  cx.strokeStyle='rgba(0,255,0,0.35)';cx.lineWidth=1;
+  for(let i=0;i<5;i++){let a=this.a+this.sa[i],l=this.s[i]*RAY;
+   cx.beginPath();cx.moveTo(this.x,this.y);
+   cx.lineTo(this.x+Math.cos(a)*l,this.y+Math.sin(a)*l);cx.stroke();}}}
+let cars=[],acts={},ws,started=false,ended=false,genStart=0,selectedId=null;
+function conn(){
+ ws=new WebSocket('ws://localhost:8000/ws/evolution');
+ ws.onopen=()=>{console.log('connected');started=false;ended=false;};
+ ws.onmessage=e=>{const d=JSON.parse(e.data);
+  if(d.t==='init'){
+   CP=d.checkpoints;CPR=d.cp_radius;WALLS=d.walls;
+   SX=d.start_x;SY=d.start_y;SA=d.start_angle;
+   if(d.tracks && trackSelectEl){
+    trackSelectEl.innerHTML=d.tracks.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('');
+    if(d.track_id) trackSelectEl.value=d.track_id;
+   }
+   if(d.track_name)trackNameEl.innerText=d.track_name;
+   genEl.innerText=d.gen;bsEl.innerText=(d.best||0).toFixed(1);
+   IDS=d.car_ids;CH=d.champion_id;cidEl.innerText=CH;
+   ended=false;reset();started=true;genStart=performance.now();
+   console.log('Gen',d.gen,'cars',IDS.length,'track',d.track_name);
+  }else if(d.t==='reset'){
+   ended=false;
+   CP=d.checkpoints;CPR=d.cp_radius;WALLS=d.walls;
+   SX=d.start_x;SY=d.start_y;SA=d.start_angle;
+   if(d.track_id && trackSelectEl) trackSelectEl.value=d.track_id;
+   if(d.track_name)trackNameEl.innerText=d.track_name;
+   IDS=d.car_ids;CH=d.champion_id;cidEl.innerText=CH;
+   genEl.innerText=d.gen;bsEl.innerText=(d.best||0).toFixed(1);
+   reset();started=true;genStart=performance.now();
+   console.log('New generation',d.gen,'cars',IDS.length,'track',d.track_name);
+  }else if(d.t==='action'){d.cars.forEach(a=>acts[a[0]]={t:a[1],s:a[2]});}};
+ ws.onclose=()=>{started=false;setTimeout(conn,1000);};}
+function reset(){cars=[];acts={};for(const id of IDS)cars.push(new Car(id));}
+function loop(){
+ if(!started){requestAnimationFrame(loop);return;}
+ if(genStart && performance.now()-genStart > GEN_T){
+  cars.forEach(c=>{c.alive=false;});
+ }
+ const alive=cars.filter(c=>c.alive);
+ if(genStart && timeEl){timeEl.innerText=Math.max(0,Math.ceil((GEN_T-(performance.now()-genStart))/1000));}
+ alEl.innerText=alive.length;
+ if(selectedId && !alive.some(c=>c.id===selectedId)) selectedId=null;
+ // leaderboard
+ const lbBody=document.querySelector('#lbt tbody');
+ if(lbBody){
+  const leaderPassed=alive.reduce((m,c)=>Math.max(m,c.passed),0);
+  if(leaderLapEl)leaderLapEl.innerText=Math.floor(leaderPassed/(CP.length||8));
+  const now=performance.now();
+  if(!lbBody._lastUpdate || now-lbBody._lastUpdate > 120){
+   lbBody._lastUpdate=now;
+   const sorted=alive.slice().sort((a,b)=>b.passed-a.passed||(a.bestLap||1e9)-(b.bestLap||1e9));
+   lbBody.innerHTML=sorted.map((c,i)=>{
+    const lap=c.bestLap? (c.bestLap/1000).toFixed(2)+'s' : '—';
+    const gap=((leaderPassed-c.passed)/(CP.length||8)).toFixed(1);
+    const sel = c.id===selectedId ? 'background:rgba(0,85,255,0.4);box-shadow:inset 0 0 0 1px #0055ff;' : 'background:rgba(255,255,255,0.04);';
+    const rankColor = i===0?'#ffd700':(i===1?'#c0c0c0':(i===2?'#cd7f32':'#555'));
+    return '<tr data-id="'+c.id+'" style="'+sel+'cursor:pointer;transition:background 0.12s;" onmouseover="this.style.background=\'rgba(255,255,255,0.1)\'" onmouseout="this.style.background=\''+(c.id===selectedId?'rgba(0,85,255,0.4)':'rgba(255,255,255,0.04)')+'\'">'+
+      '<td style="padding:5px 6px;border-radius:4px 0 0 4px;font-weight:700;color:'+rankColor+';font-size:12px;">'+(i+1)+'</td>'+
+      '<td style="padding:5px 6px;font-weight:600;font-size:12px;">'+c.id+'</td>'+
+      '<td style="padding:5px 6px;color:#4fc3f7;font-size:12px;">'+lap+'</td>'+
+      '<td style="padding:5px 6px;border-radius:0 4px 4px 0;color:#888;font-size:12px;">'+gap+'</td>'+
+    '</tr>';
+   }).join('');
+  }
+ }
+ let lead=alive.reduce((b,c)=>Math.hypot(c.x-SX,c.y-SY)>Math.hypot(b.x-SX,b.y-SY)?c:b,
+  alive[0]||{x:SX,y:SY,passed:0});
+ lcpEl.innerText=lead.passed||0;
+ if(lapEl)lapEl.innerText=Math.floor((lead.passed||0)/(CP.length||8));
+ ldEl.innerText=Math.hypot(lead.x-SX,lead.y-SY).toFixed(0);
+ if(alive.length===0&&!ended){
+  ended=true;
+  const fin=cars.map(c=>{const cp=CP[c.ncp];
+   return [c.id,c.maxD,c.maxC,cp?Math.hypot(c.x-cp[0],c.y-cp[1]):999];});
+  if(ws.readyState===1)ws.send(JSON.stringify({cars:fin}));
+ }else if(alive.length>0){
+  const st=alive.map(c=>[c.id,...c.s,c.v,c.ncp,c.x,c.y]);
+  if(ws.readyState===1)ws.send(JSON.stringify({cars:st}));}
+ cars.forEach(c=>{if(c.alive){const a=acts[c.id]||{t:0,s:0};c.upd(a.t,a.s);}});
+ cx.clearRect(0,0,800,600);
+ cx.fillStyle='rgba(255,255,255,0.3)';cx.beginPath();cx.arc(SX,SY,12,0,Math.PI*2);cx.fill();
+ cx.fillStyle='#fff';cx.font='11px sans-serif';cx.textAlign='center';cx.fillText('START',SX,SY+22);
+ cx.strokeStyle='#888';cx.lineWidth=4;
+ WALLS.forEach(w=>{cx.beginPath();cx.moveTo(w.x1,w.y1);cx.lineTo(w.x2,w.y2);cx.stroke();});
+ CP.forEach((p,i)=>{cx.beginPath();cx.arc(p[0],p[1],CPR,0,Math.PI*2);
+  if(lead&&lead.ncp===i){cx.fillStyle='rgba(255,221,0,0.3)';cx.strokeStyle='#ffdd00';}
+  else{cx.fillStyle='rgba(0,200,100,0.15)';cx.strokeStyle='#00c864';}
+  cx.fill();cx.lineWidth=2;cx.stroke();
+  cx.fillStyle='#fff';cx.font='bold 14px sans-serif';cx.textAlign='center';cx.fillText(i,p[0],p[1]+5);});
+ cars.filter(c=>!c.alive).forEach(c=>{cx.strokeStyle='#555';cx.lineWidth=2;cx.beginPath();
+  cx.moveTo(c.x-8,c.y-8);cx.lineTo(c.x+8,c.y+8);
+  cx.moveTo(c.x+8,c.y-8);cx.lineTo(c.x-8,c.y+8);cx.stroke();});
+ cars.filter(c=>c.alive).forEach(c=>c.draw(c.id===CH,c===lead,c.id===selectedId));
+ requestAnimationFrame(loop);}
+if(trackSelectEl){trackSelectEl.addEventListener('change',()=>{
+ if(ws&&ws.readyState===1) ws.send(JSON.stringify({t:'select_track',track_id:trackSelectEl.value}));
+});}
+const lbTable=document.getElementById('lbt');
+if(lbTable){lbTable.addEventListener('mousedown',e=>{
+ const tr=e.target.closest('tr[data-id]');
+ if(!tr) return;
+ const id=Number(tr.dataset.id);
+ selectedId = (selectedId===id)?null:id;
+ console.log('clicked',id,'selectedId now',selectedId);
+});}
+conn();loop();
+</script></body></html>
