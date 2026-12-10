@@ -1,5 +1,7 @@
 # 🏎️ NEAT Racing
 
+**AI-Racing SandBox** — учебный проект по дисциплине «Языки программирования» (ВлГУ, ИСБ-125).
+
 Эволюционное обучение ИИ-гонщиков с помощью **NEAT** (NeuroEvolution of Augmenting Topologies).
 
 Машинки ездят по трассе в браузере, а сервер на Python эволюционирует их «мозги»: каждое поколение лучшие геномы выживают, мутируют и скрещиваются, постепенно учась проходить круги быстрее и дальше.
@@ -54,13 +56,14 @@ fitness = maxDist + checkpoints × 200 + laps × 1000 + бонус за близ
 
 - **Backend:** Python 3, FastAPI, uvicorn, neat-python
 - **Frontend:** HTML / CSS / JavaScript (Canvas 2D), без фреймворков
+- **Тесты и CI:** pytest, pytest-cov, GitHub Actions
 
 ## Запуск
 
 1. Установите зависимости:
 
 ```bash
-pip install fastapi "uvicorn[standard]" neat-python
+pip install -r requirements.txt
 ```
 
 2. Запустите сервер из папки проекта:
@@ -73,6 +76,30 @@ python server.py
 
 Прогресс обучения сохраняется в `checkpoints/` и восстанавливается при следующем запуске. Чтобы начать с нуля, удалите эту папку.
 
+## Тестирование
+
+```bash
+pip install -r requirements-dev.txt
+pytest tests -q
+# с покрытием:
+pytest tests -q --cov=server --cov-report=term-missing
+```
+
+15 тестов (unit, интеграционные и e2e через WebSocket), покрытие `server.py` ≈70%. Подробности и матрица проверок — в [docs/test-plan.md](docs/test-plan.md).
+
+CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): тесты с покрытием запускаются на каждый push и pull request.
+
+## Документация
+
+Все документы доступны в Markdown и в строго оформленном DOCX (Times New Roman 14, полуторный интервал, поля 3/1,5/2/2 см, нумерация страниц, таблицы с рамками, диаграммы картинками).
+
+| Документ | Содержание |
+|---|---|
+| [docs/design-document.md](docs/design-document.md) · [.docx](docs/design-document.docx) | Дизайн-документ |
+| [docs/analytics.md](docs/analytics.md) · [.docx](docs/analytics.docx) | Диаграммы поведения и текстовые сценарии |
+| [docs/architecture.md](docs/architecture.md) · [.docx](docs/architecture.docx) | C4-диаграммы, диаграмма классов, ADR |
+| [docs/test-plan.md](docs/test-plan.md) · [.docx](docs/test-plan.docx) | Тест-план и сводка покрытия |
+
 ## Структура проекта
 
 ```
@@ -80,7 +107,16 @@ python server.py
 ├── index.html              # Клиент: физика, отрисовка, лидерборд
 ├── track.json              # Описание трасс (стены, спавн, чекпоинты)
 ├── config-feedforward.txt  # Конфигурация NEAT
-└── checkpoints/            # Сохранённые геномы и чекпоинты (создаётся автоматически)
+├── requirements.txt        # Зависимости приложения
+├── requirements-dev.txt    # Зависимости для тестов
+├── docs/                   # Дизайн-документ, аналитика, архитектура, тест-план
+├── tests/                  # pytest: unit, интеграционные, e2e
+├── .github/workflows/ci.yml
+├── setup.py                # Генератор базовых версий файлов (перезаписывает существующие!)
+└── checkpoints/            # Сохранённые геномы и чекпоинты (в git не попадает)
 ```
 
+## Примечания
 
+- `checkpoints/`, `__pycache__/` и тестовые артефакты не коммитятся (см. `.gitignore`).
+- ⚠️ `setup.py` генерирует упрощённые версии `server.py`, `index.html`, `track.json` и `config-feedforward.txt` и **перезаписывает** существующие файлы. Используйте только для быстрого старта в пустой папке.
