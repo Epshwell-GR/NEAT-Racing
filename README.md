@@ -51,6 +51,7 @@ fitness = maxDist + checkpoints × 200 + laps × 1000 + бонус за близ
 - 💾 Автосохранение лучшего генома и чекпоинта поколения в `checkpoints/`
 - ⏱️ Ограничение поколения 60 секундами + отсев «застоявшихся» машинок
 - 🎨 Выбор трассы, подсветка машинки по клику в таблице лидеров
+- 🛡️ Валидация WebSocket-сообщений: некорректные и «чужие» данные не ломают обучение
 
 ## Стек
 
@@ -80,14 +81,21 @@ python server.py
 
 ```bash
 pip install -r requirements-dev.txt
-pytest tests -q
-# с покрытием:
-pytest tests -q --cov=server --cov-report=term-missing
+pytest -q                          # unit + интеграционные (e2e исключены)
+pytest -q --cov=server --cov-report=term-missing
+
+# e2e против запущенного сервера (адрес из RACING_BASE_URL)
+# PowerShell:
+$env:RACING_BASE_URL = "http://127.0.0.1:8000"
+pytest -m e2e -q
+
+# нагрузочный тест (30 и 100 машинок)
+py scripts/load_test.py
 ```
 
-15 тестов (unit, интеграционные и e2e через WebSocket), покрытие `server.py` ≈70%. Подробности и матрица проверок — в [docs/test-plan.md](docs/test-plan.md).
+22 автотеста + 3 e2e-теста против живого сервера, покрытие `server.py` ≈75%. Нагрузочный тест: p95 ответа `action` ≈1.14 мс при 30 машинках и ≈2.23 мс при 100. Подробности, матрица трассируемости и ручные кейсы — в [docs/test-plan.md](docs/test-plan.md), результаты нагрузки — в [docs/load-test-results.md](docs/load-test-results.md).
 
-CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): тесты с покрытием запускаются на каждый push и pull request.
+CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): отдельные job для тестов с покрытием и для e2e против запущенного сервера.
 
 ## Документация
 
@@ -98,7 +106,9 @@ CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): т�
 | [docs/design-document.md](docs/design-document.md) · [.docx](docs/design-document.docx) | Дизайн-документ |
 | [docs/analytics.md](docs/analytics.md) · [.docx](docs/analytics.docx) | Диаграммы поведения и текстовые сценарии |
 | [docs/architecture.md](docs/architecture.md) · [.docx](docs/architecture.docx) | C4-диаграммы, диаграмма классов, ADR |
-| [docs/test-plan.md](docs/test-plan.md) · [.docx](docs/test-plan.docx) | Тест-план и сводка покрытия |
+| [docs/test-plan.md](docs/test-plan.md) · [.docx](docs/test-plan.docx) | Тест-план, трассируемость, ручные кейсы, покрытие |
+| [docs/load-test-results.md](docs/load-test-results.md) · [.docx](docs/load-test-results.docx) | Нагрузочный тест: методика и результаты |
+| [docs/llm-usage.md](docs/llm-usage.md) · [.docx](docs/llm-usage.docx) | Журнал использования LLM |
 
 ## Структура проекта
 
@@ -109,10 +119,17 @@ CI настроен в [.github/workflows/ci.yml](.github/workflows/ci.yml): т�
 ├── config-feedforward.txt  # Конфигурация NEAT
 ├── requirements.txt        # Зависимости приложения
 ├── requirements-dev.txt    # Зависимости для тестов
-├── docs/                   # Дизайн-документ, аналитика, архитектура, тест-план
-├── tests/                  # pytest: unit, интеграционные, e2e
+├── pytest.ini              # Конфигурация pytest (маркер e2e)
+├── docs/                   # Документация в Markdown и DOCX
+├── tests/                  # pytest: unit, интеграционные (WS in-process)
+│   └── e2e/                # e2e против запущенного сервера
+├── scripts/load_test.py    # Нагрузочный тест WebSocket
 ├── .github/workflows/ci.yml
+├── setup.py                # Генератор базовых версий файлов (перезаписывает существующие!)
 └── checkpoints/            # Сохранённые геномы и чекпоинты (в git не попадает)
 ```
 
+## Примечания
 
+- `checkpoints/`, `__pycache__/` и тестовые артефакты не коммитятся (см. `.gitignore`).
+- ⚠️ `setup.py` генерирует упрощённые версии `server.py`, `index.html`, `track.json` и `config-feedforward.txt` и **перезаписывает** существующие файлы. Используйте только для быстрого старта в пустой папке.
