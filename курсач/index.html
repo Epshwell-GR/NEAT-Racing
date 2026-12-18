@@ -2,57 +2,129 @@
 <html><head><meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>NEAT Racing</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1a1a2e 0%,#0d0d1a 60%,#050510 100%);color:#e8e8f0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;align-items:center}
-canvas{background:#0d0d0d;border:2px solid #333;border-radius:8px;margin-top:10px;box-shadow:0 8px 32px rgba(0,0,0,0.5)}
-#ui{margin:10px;font-size:13px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:1100px}
-.stat{background:rgba(255,255,255,0.06);padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);backdrop-filter:blur(4px)}
-.stat span{color:#4fc3f7;font-weight:700;margin-left:4px}
-.champ{background:linear-gradient(135deg,#5a4a00,#3a2a00);border:1px solid #ffdd00}
-.champ span{color:#ffdd00}
-select{background:#2a2a3e;color:#fff;border:1px solid #444;border-radius:6px;padding:2px 6px;font-size:12px}
-header{padding:16px 20px 4px;text-align:center}
-header h1{margin:0;font-size:28px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,#4fc3f7,#ab47bc);-webkit-background-clip:text;background-clip:text;color:transparent}
-header p{margin:4px 0 0;color:#888;font-size:12px}
+html,body{min-height:100%}
+body{margin:0;background:#07080d;color:#eef2f8;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;z-index:-1;background:
+ radial-gradient(1100px 600px at 78% -5%,rgba(79,195,247,.16),transparent 60%),
+ radial-gradient(900px 520px at -5% 100%,rgba(171,71,188,.14),transparent 60%),
+ linear-gradient(180deg,#0b0e15 0%,#07080d 100%)}
+.app{min-height:100vh;display:flex;flex-direction:column;gap:20px;padding:20px 28px 24px;max-width:1560px;margin:0 auto;width:100%}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{display:inline-flex;align-items:center;gap:10px;padding:7px 16px 7px 8px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);font-weight:700;letter-spacing:.2px}
+.brand-icon{width:24px;height:24px;border-radius:50%;background:#fff;color:#0b0e15;display:grid;place-items:center;font-size:12px;font-weight:900}
+.season{color:#8d97a5;font-size:12.5px;letter-spacing:.4px;text-transform:uppercase}
+.layout{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:26px;align-items:start}
+.left{display:flex;flex-direction:column;gap:18px;min-width:0}
+.date{color:#9aa4b2;font-size:13px;margin-bottom:8px}
+.hero h1{margin:0;font-size:clamp(42px,4.4vw,64px);line-height:.9;font-weight:900;letter-spacing:-1.5px}
+.hero h1 span{display:block}
+.hero h1 span:last-child{background:linear-gradient(90deg,#fff 0%,#4fc3f7 70%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.event-meta{display:flex;align-items:center;gap:7px;margin-top:12px;font-size:13px;color:#cfd6e0}
+.dot{width:7px;height:7px;border-radius:50%;background:#4fc3f7;box-shadow:0 0 10px #4fc3f7}
+.desc{margin:10px 0 0;color:#8d97a5;font-size:13px;line-height:1.55;max-width:40ch}
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.09);border-radius:16px;backdrop-filter:blur(10px);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.leaderboard{padding:14px 12px 10px;display:flex;flex-direction:column;min-height:0}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 6px 10px;font-weight:700;font-size:13.5px}
+.panel-head .muted{color:#8d97a5;font-weight:500;font-size:12px}
+.lb-scroll{overflow:auto;max-height:52vh;scrollbar-width:thin}
+#lbt{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:12.5px}
+#lbt th{position:sticky;top:0;z-index:1;background:#101522;color:#8d97a5;font-weight:600;text-align:left;padding:2px 6px 6px}
+#lbt td{padding:6px;background:rgba(255,255,255,.045);transition:background .12s}
+#lbt tr td:first-child{border-radius:7px 0 0 7px}
+#lbt tr td:last-child{border-radius:0 7px 7px 0}
+#lbt tr[data-id]{cursor:pointer}
+#lbt tr[data-id]:hover td{background:rgba(255,255,255,.1)}
+#lbt tr.selected td{background:rgba(64,132,255,.28);box-shadow:inset 0 0 0 1px rgba(90,150,255,.5)}
+.rank{font-weight:800}
+.r1{color:#ffd700}.r2{color:#c0c0c0}.r3{color:#cd7f32}
+.cid-cell{font-weight:700}
+.lap-cell{color:#4fc3f7}
+.gap-cell{color:#8d97a5}
+.right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:10px;padding:7px 11px;font-size:12px;color:#aeb8c6;white-space:nowrap}
+.chip b{color:#fff;margin-left:5px;font-weight:700}
+.chip.accent{background:linear-gradient(135deg,#5a4a00,#332800);border-color:rgba(255,221,0,.6)}
+.chip.accent b{color:#ffdd00}
+.race-window{position:relative;width:100%;max-width:calc(66vh * 4 / 3);aspect-ratio:4/3;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,.12);background:#0d0d0d;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.race-window canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.timer{position:absolute;top:14px;right:16px;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(6px);font-size:13px;font-weight:600}
+.timer span{color:#4fc3f7}
+.tracks{padding-top:2px}
+.tracks-title{font-size:17px;font-weight:800;margin:0 0 10px;letter-spacing:.2px}
+.track-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.track-card{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09);color:#cfd6e0;cursor:pointer;text-align:left;font:inherit;transition:transform .15s,border-color .15s,background .15s,box-shadow .15s}
+.track-card:hover{transform:translateY(-2px);border-color:rgba(79,195,247,.55)}
+.track-card.active{border-color:#4fc3f7;background:linear-gradient(180deg,rgba(79,195,247,.18),rgba(79,195,247,.04));box-shadow:0 0 0 1px rgba(79,195,247,.45),0 12px 30px rgba(79,195,247,.16)}
+.track-card canvas{width:100%;height:104px;display:block;background:rgba(0,0,0,.28);border-radius:10px}
+.t-name{font-size:13px;font-weight:700}
+.t-id{font-size:10.5px;color:#7f8996;letter-spacing:.4px;text-transform:uppercase}
+@media (max-width:1020px){
+ .layout{grid-template-columns:1fr}
+ .race-window{max-width:none}
+ .track-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lb-scroll{max-height:38vh}
+}
+@media (max-width:560px){
+ .app{padding:14px}
+ .track-row{grid-template-columns:1fr}
+ .season{display:none}
+}
 </style></head><body>
-<header><h1>NEAT Racing</h1><p>Эволюционное обучение ИИ-гонщиков · NEAT</p></header>
-<div id="ui">
-<div class="stat">Gen:<span id="gen">0</span></div>
-<div class="stat">Track:<span id="trackName">-</span></div>
-<div class="stat">Выбор трассы: <select id="trackSelect" style="background:#333;color:#fff;border:1px solid #555;"></select></div>
-<div class="stat">Alive:<span id="alive">0</span></div>
-<div class="stat">Best:<span id="best">0</span></div>
-<div class="stat">CP:<span id="lcp">0</span>/8</div>
-<div class="stat">Lap:<span id="llap">0</span></div>
-<div class="stat">Dist:<span id="ldist">0</span>px</div>
-<div class="stat champ">ID<span id="cid">0</span></div>
-</div>
-<div style="display:flex;gap:16px;align-items:flex-start;justify-content:center;margin-top:8px;">
- <div style="display:flex;flex-direction:column;align-items:center;">
-  <div id="timer" style="font-size:22px;font-weight:bold;margin-bottom:6px;">Time: <span id="ltime">60</span>s</div>
-  <canvas id="c" width="800" height="600"></canvas>
- </div>
- <div id="lb" style="min-width:260px;background:linear-gradient(180deg,#1f1f2e,#15151f);padding:12px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,0.4);border:1px solid #333;">
-  <div style="font-weight:700;margin-bottom:8px;text-align:center;font-size:14px;letter-spacing:0.5px;">🏆 Leaderboard</div>
-  <div style="text-align:center;margin-bottom:8px;font-size:12px;color:#aaa;">Круг лидера: <span id="leaderLap" style="color:#fff;font-weight:700;">0</span></div>
-  <table id="lbt" style="width:100%;border-collapse:separate;border-spacing:0 4px;font-size:12px;">
-   <thead><tr>
-    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">#</th>
-    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">ID</th>
-    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">Lap</th>
-    <th style="text-align:left;padding:4px 6px;color:#888;font-weight:600;">Gap</th>
-   </tr></thead>
-   <tbody></tbody>
-  </table>
- </div>
-</div>
-<footer style="margin:12px 0 20px;color:#555;font-size:11px;text-align:center;max-width:1100px;">
- Клик по строке таблицы — подсветить машинку на трассе (синий). Выбор трассы — отдельная популяция (ИИ) под каждый трек.
+<div class="app">
+<header class="topbar">
+ <div class="brand"><span class="brand-icon">N</span> NEAT Racing</div>
+ <div class="season">Сезон 2026 · AI-Racing SandBox</div>
+</header>
+<main class="layout">
+ <section class="left">
+  <div class="hero">
+   <div class="date">14 декабря 2026 г.</div>
+   <h1><span>NEAT</span><span>RACE</span></h1>
+   <div class="event-meta"><span class="dot"></span>Нейроэволюция · NEAT</div>
+   <p class="desc">Каждое поколение: сильнейшие геномы выживают, мутируют и передают навыки вождения следующему поколению.</p>
+  </div>
+  <div class="leaderboard panel">
+   <div class="panel-head"><span>🏆 Лидеры</span><span class="muted">Круг лидера: <span id="leaderLap">0</span></span></div>
+   <div class="lb-scroll">
+    <table id="lbt">
+     <thead><tr>
+      <th>#</th>
+      <th>ID</th>
+      <th>Лучший круг</th>
+      <th>Отставание</th>
+     </tr></thead>
+     <tbody></tbody>
+    </table>
+   </div>
+  </div>
+ </section>
+ <section class="right">
+  <div class="stats">
+   <div class="chip">Поколение<b id="gen">0</b></div>
+   <div class="chip">Трасса<b id="trackName">-</b></div>
+   <div class="chip">Живых<b id="alive">0</b></div>
+   <div class="chip">Рекорд<b id="best">0</b></div>
+   <div class="chip">Чекпоинт<b id="lcp">0</b>/8</div>
+   <div class="chip">Круг<b id="llap">0</b></div>
+   <div class="chip">Дистанция<b id="ldist">0</b>px</div>
+   <div class="chip accent">ID<b id="cid">0</b></div>
+  </div>
+  <div class="race-window">
+   <canvas id="c" width="800" height="600"></canvas>
+   <div class="timer">Time: <span id="ltime">60</span>s</div>
+  </div>
+ </section>
+</main>
+<footer class="tracks">
+ <div class="tracks-title">Трассы</div>
+ <div class="track-row" id="trackCards"></div>
 </footer>
+</div>
 <script>
 const cv=document.getElementById('c'),cx=cv.getContext('2d');
 const genEl=document.getElementById('gen'),alEl=document.getElementById('alive');
 const trackNameEl=document.getElementById('trackName');
-const trackSelectEl=document.getElementById('trackSelect');
 const bsEl=document.getElementById('best'),lcpEl=document.getElementById('lcp');
 const ldEl=document.getElementById('ldist'),cidEl=document.getElementById('cid');
 const timeEl=document.getElementById('ltime');
@@ -129,7 +201,56 @@ class Car{
   for(let i=0;i<5;i++){let a=this.a+this.sa[i],l=this.s[i]*RAY;
    cx.beginPath();cx.moveTo(this.x,this.y);
    cx.lineTo(this.x+Math.cos(a)*l,this.y+Math.sin(a)*l);cx.stroke();}}}
-let cars=[],acts={},ws,started=false,ended=false,genStart=0,selectedId=null;
+let cars=[],acts={},ws,started=false,ended=false,genStart=0,selectedId=null,previewTracks=[];
+function drawTrackPreview(cv,t){
+ const ctx=cv.getContext('2d');
+ const dpr=window.devicePixelRatio||1;
+ const w=cv.clientWidth||260,h=cv.clientHeight||104;
+ cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const walls=t.walls||[];
+ if(!walls.length)return;
+ let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+ walls.forEach(w=>{minX=Math.min(minX,w[0],w[2]);maxX=Math.max(maxX,w[0],w[2]);minY=Math.min(minY,w[1],w[3]);maxY=Math.max(maxY,w[1],w[3]);});
+ const pad=12;
+ const sc=Math.min((w-pad*2)/Math.max(1,maxX-minX),(h-pad*2)/Math.max(1,maxY-minY));
+ const ox=(w-(maxX-minX)*sc)/2,oy=(h-(maxY-minY)*sc)/2;
+ const X=x=>ox+(x-minX)*sc,Y=y=>oy+(y-minY)*sc;
+ ctx.clearRect(0,0,w,h);
+ ctx.lineCap='round';
+ ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.5;
+ walls.forEach(s=>{ctx.beginPath();ctx.moveTo(X(s[0]),Y(s[1]));ctx.lineTo(X(s[2]),Y(s[3]));ctx.stroke();});
+ ctx.fillStyle='rgba(0,200,100,.9)';
+ (t.checkpoints||[]).forEach(cp=>{ctx.beginPath();ctx.arc(X(cp[0]),Y(cp[1]),2.2,0,Math.PI*2);ctx.fill();});
+ if(t.spawn){ctx.fillStyle='#4fc3f7';ctx.beginPath();ctx.arc(X(t.spawn.x),Y(t.spawn.y),3.2,0,Math.PI*2);ctx.fill();}
+}
+function buildTrackCards(tracks){
+ previewTracks=tracks;
+ const box=document.getElementById('trackCards');
+ if(!box)return;
+ box.innerHTML='';
+ tracks.forEach(t=>{
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='track-card';
+  btn.dataset.id=t.id;
+  btn.innerHTML='<canvas></canvas><div class="t-name"></div><div class="t-id"></div>';
+  btn.querySelector('.t-name').textContent=t.name;
+  btn.querySelector('.t-id').textContent=t.id;
+  btn.addEventListener('click',()=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'select_track',track_id:t.id}));});
+  box.appendChild(btn);
+  drawTrackPreview(btn.querySelector('canvas'),t);
+ });
+}
+function setActiveTrack(id){
+ document.querySelectorAll('.track-card').forEach(c=>c.classList.toggle('active',c.dataset.id===id));
+}
+window.addEventListener('resize',()=>{
+ document.querySelectorAll('.track-card').forEach((btn,i)=>{
+  const t=previewTracks[i];
+  if(t)drawTrackPreview(btn.querySelector('canvas'),t);
+ });
+});
 function conn(){
  ws=new WebSocket('ws://localhost:8000/ws/evolution');
  ws.onopen=()=>{console.log('connected');started=false;ended=false;};
@@ -137,10 +258,8 @@ function conn(){
   if(d.t==='init'){
    CP=d.checkpoints;CPR=d.cp_radius;WALLS=d.walls;
    SX=d.start_x;SY=d.start_y;SA=d.start_angle;
-   if(d.tracks && trackSelectEl){
-    trackSelectEl.innerHTML=d.tracks.map(t=>'<option value="'+t.id+'">'+t.name+'</option>').join('');
-    if(d.track_id) trackSelectEl.value=d.track_id;
-   }
+   if(d.tracks) buildTrackCards(d.tracks);
+   if(d.track_id) setActiveTrack(d.track_id);
    if(d.track_name)trackNameEl.innerText=d.track_name;
    genEl.innerText=d.gen;bsEl.innerText=(d.best||0).toFixed(1);
    IDS=d.car_ids;CH=d.champion_id;cidEl.innerText=CH;
@@ -150,7 +269,7 @@ function conn(){
    ended=false;
    CP=d.checkpoints;CPR=d.cp_radius;WALLS=d.walls;
    SX=d.start_x;SY=d.start_y;SA=d.start_angle;
-   if(d.track_id && trackSelectEl) trackSelectEl.value=d.track_id;
+   if(d.track_id) setActiveTrack(d.track_id);
    if(d.track_name)trackNameEl.innerText=d.track_name;
    IDS=d.car_ids;CH=d.champion_id;cidEl.innerText=CH;
    genEl.innerText=d.gen;bsEl.innerText=(d.best||0).toFixed(1);
@@ -180,14 +299,12 @@ function loop(){
    lbBody.innerHTML=sorted.map((c,i)=>{
     const lap=c.bestLap? (c.bestLap/1000).toFixed(2)+'s' : '—';
     const gap=((leaderPassed-c.passed)/(CP.length||8)).toFixed(1);
-    const sel = c.id===selectedId ? 'background:rgba(0,85,255,0.4);box-shadow:inset 0 0 0 1px #0055ff;' : 'background:rgba(255,255,255,0.04);';
-    const rankColor = i===0?'#ffd700':(i===1?'#c0c0c0':(i===2?'#cd7f32':'#555'));
-    return '<tr data-id="'+c.id+'" style="'+sel+'cursor:pointer;transition:background 0.12s;" onmouseover="this.style.background=\'rgba(255,255,255,0.1)\'" onmouseout="this.style.background=\''+(c.id===selectedId?'rgba(0,85,255,0.4)':'rgba(255,255,255,0.04)')+'\'">'+
-      '<td style="padding:5px 6px;border-radius:4px 0 0 4px;font-weight:700;color:'+rankColor+';font-size:12px;">'+(i+1)+'</td>'+
-      '<td style="padding:5px 6px;font-weight:600;font-size:12px;">'+c.id+'</td>'+
-      '<td style="padding:5px 6px;color:#4fc3f7;font-size:12px;">'+lap+'</td>'+
-      '<td style="padding:5px 6px;border-radius:0 4px 4px 0;color:#888;font-size:12px;">'+gap+'</td>'+
-    '</tr>';
+    const sel=c.id===selectedId?' selected':'';
+    return '<tr data-id="'+c.id+'" class="lb-row'+sel+'">'+
+      '<td class="rank r'+(i+1)+'">'+(i+1)+'</td>'+
+      '<td class="cid-cell">'+c.id+'</td>'+
+      '<td class="lap-cell">'+lap+'</td>'+
+      '<td class="gap-cell">'+gap+'</td></tr>';
    }).join('');
   }
  }
@@ -220,9 +337,7 @@ function loop(){
   cx.moveTo(c.x+8,c.y-8);cx.lineTo(c.x-8,c.y+8);cx.stroke();});
  cars.filter(c=>c.alive).forEach(c=>c.draw(c.id===CH,c===lead,c.id===selectedId));
  requestAnimationFrame(loop);}
-if(trackSelectEl){trackSelectEl.addEventListener('change',()=>{
- if(ws&&ws.readyState===1) ws.send(JSON.stringify({t:'select_track',track_id:trackSelectEl.value}));
-});}
+// выбор трассы обрабатывается карточками внизу страницы
 const lbTable=document.getElementById('lbt');
 if(lbTable){lbTable.addEventListener('mousedown',e=>{
  const tr=e.target.closest('tr[data-id]');

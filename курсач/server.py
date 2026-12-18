@@ -51,9 +51,33 @@ def apply_track(idx):
 
 apply_track(0)
 
+def track_preview(t):
+    """Компактное описание трассы для мини-схем в интерфейсе."""
+    walls = []
+    for seg in ["outer", "inner"]:
+        pts = t["walls"][seg]
+        for i in range(len(pts) - 1):
+            walls.append([pts[i][0], pts[i][1], pts[i+1][0], pts[i+1][1]])
+    return {"id": t["id"], "name": t["name"], "walls": walls,
+            "spawn": t["spawn"], "checkpoints": t["checkpoints"],
+            "cp_radius": t.get("cp_radius", 55)}
+
+
+TRACK_PREVIEWS = [track_preview(t) for t in TRACKS]
+
 config = neat.Config(neat.DefaultGenome, neat.DefaultReproduction,
                      neat.DefaultSpeciesSet, neat.DefaultStagnation,
                      str(BASE / "config-feedforward.txt"))
+
+
+CP_PER_LAP = 8  # число чекпоинтов на круг (для подсчёта кругов в фитнесе)
+
+
+def calc_fitness(max_dist, checkpoints, next_cp_dist):
+    """Фитнес машинки: путь + чекпоинты + круги + бонус за близость к следующему чекпоинту."""
+    bonus = max(0.0, 100.0 - next_cp_dist)
+    laps = checkpoints // CP_PER_LAP
+    return max_dist + checkpoints * 200.0 + laps * 1000.0 + bonus
 
 
 def latest_checkpoint(track_id):
@@ -268,16 +292,39 @@ class EVO:
         except Exception as e:
             print("checkpoint save failed:", e)
 
-evo = EVO()
+_evo = None
+
+
+def get_evo():
+    """Ленивое создание эволюции: при импорте модуля обучение не запускается."""
+    global _evo
+    if _evo is None:
+        _evo = EVO()
+    return _evo
+
+
+def parse_ws_message(raw):
+    """Разбирает сообщение клиента. Возвращает (msg, error)."""
+    try:
+        msg = json.loads(raw)
+    except json.JSONDecodeError:
+        return None, "invalid json"
+    if not isinstance(msg, dict):
+        return None, "message must be a json object"
+    if "cars" in msg and not isinstance(msg["cars"], list):
+        return None, "cars must be a list"
+    return msg, None
+
 
 @app.websocket("/ws/evolution")
 async def ws_ep(ws: WebSocket):
+    evo = get_evo()
     await ws.accept()
     print("Client connected")
     ids = list(evo.genomes.keys())
     await ws.send_text(json.dumps({
         "t": "init", "pop_size": len(ids), "car_ids": ids,
-        "tracks": [{"id": t["id"], "name": t["name"]} for t in TRACKS],
+        "tracks": TRACK_PREVIEWS,
         "track_id": TRACKS[evo.track_idx]["id"],
         "track_name": TRACK_NAME,
         "checkpoints": CHECKPOINTS, "cp_radius": CP_RADIUS, "walls": WALLS,
@@ -287,35 +334,45 @@ async def ws_ep(ws: WebSocket):
     try:
         while True:
             raw = await ws.receive_text()
-            msg = json.loads(raw)
+            msg, err = parse_ws_message(raw)
+            if err:
+                await ws.send_text(json.dumps({"t": "error", "message": err}))
+                continue
             if msg.get("t") == "select_track":
                 tid = msg.get("track_id")
                 idx = next((i for i, t in enumerate(TRACKS) if t["id"] == tid), None)
-                if idx is not None:
-                    evo.switch_track(idx)
-                    ids = list(evo.genomes.keys())
-                    await ws.send_text(json.dumps({
-                        "t": "reset", "gen": evo.generation, "best": evo.best_ever,
-                        "pop_size": len(ids), "car_ids": ids, "champion_id": evo.champ,
-                        "track_id": TRACKS[evo.track_idx]["id"],
-                        "track_name": TRACK_NAME,
-                        "checkpoints": CHECKPOINTS, "cp_radius": CP_RADIUS, "walls": WALLS,
-                        "start_x": SX, "start_y": SY, "start_angle": SA}))
+                if idx is None:
+                    await ws.send_text(json.dumps(
+                        {"t": "error", "message": "unknown track"}))
+                    continue
+                evo.switch_track(idx)
+                ids = list(evo.genomes.keys())
+                await ws.send_text(json.dumps({
+                    "t": "reset", "gen": evo.generation, "best": evo.best_ever,
+                    "pop_size": len(ids), "car_ids": ids, "champion_id": evo.champ,
+                    "track_id": TRACKS[evo.track_idx]["id"],
+                    "track_name": TRACK_NAME,
+                    "checkpoints": CHECKPOINTS, "cp_radius": CP_RADIUS, "walls": WALLS,
+                    "start_x": SX, "start_y": SY, "start_angle": SA}))
                 continue
             cars = msg.get("cars", [])
             if not active:
                 continue
-            if len(cars) > 0 and len(cars[0]) == 4:
+            if (len(cars) > 0 and isinstance(cars[0], list)
+                    and len(cars[0]) == 4):
                 print("=== Gen", evo.generation, "ended ===")
                 for c in cars:
-                    cid = c[0]
-                    md = float(c[1] or 0)
-                    mc = int(c[2] or 0)
-                    dn = float(c[3] or 999)
+                    if not isinstance(c, list) or len(c) < 4:
+                        continue
+                    try:
+                        cid = c[0]
+                        md = float(c[1] or 0)
+                        mc = int(c[2] or 0)
+                        dn = float(c[3] or 999)
+                    except (TypeError, ValueError):
+                        continue
                     if cid in evo.genomes:
-                        bonus = max(0, 100 - dn)
-                        laps = mc // 8
-                        fit = md + mc * 200.0 + laps * 1000.0 + bonus
+                        fit = calc_fitness(md, mc, dn)
                         evo.genomes[cid].fitness = fit
                         print("  ID", cid, "dist", round(md), "cp", mc, "fit", round(fit, 1))
                 active = False
@@ -332,12 +389,17 @@ async def ws_ep(ws: WebSocket):
                 continue
             actions = []
             for c in cars:
-                cid = c[0]
-                sensors = c[1:6]
-                speed = c[6]
+                if not isinstance(c, list) or len(c) < 7:
+                    continue
+                try:
+                    cid = c[0]
+                    sensors = [float(v) for v in c[1:6]]
+                    speed = float(c[6])
+                except (TypeError, ValueError):
+                    continue
                 if cid not in evo.genomes:
                     continue
-                out = evo.nets[cid].activate(list(sensors) + [speed])
+                out = evo.nets[cid].activate(sensors + [speed])
                 actions.append([cid, out[0], out[1]])
             await ws.send_text(json.dumps({"t": "action", "cars": actions}))
     except WebSocketDisconnect:
